@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>找不同 - 简易版</title>
+    <style>
+        body { background: #333; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: Arial; }
+        #gameContainer { background: #fff; padding: 20px; border-radius: 10px; }
+        canvas { border: 2px solid #000; display: block; margin-bottom: 10px; }
+        #status { text-align: center; font-size: 20px; }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- 用一个画布同时显示左右两张图 -->
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div id="status">剩余不同：2 | <button onclick="resetGame()">重置</button></div>
+    </div>
+
+    <script>
+        // --- 初始化画布和图片 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusDiv = document.getElementById('status');
+
+        // 创建两个图片对象
+        const imgLeft = new Image();   // 原图 (左侧)
+        const imgRight = new Image();  // 改图 (右侧)
+
+        // ！重要：请替换成你自己的图片路径 ！
+        imgLeft.src = 'left_image.jpg';   // 替换为你的原图路径
+        imgRight.src = 'right_image.jpg'; // 替换为你的改图路径
+
+        // --- 定义不同点的位置 (相对于右侧图片左上角的坐标) ---
+        // 这里假设不同点有5个，你需要根据自己的图片实际修改这些坐标
+        const differences = [
+            { x: 346, y: 111, found: false },  // 示例：右边图片中某个挂画的位置
+            { x: 134, y: 323, found: false },  // 示例：右边图片中某个抱枕的位置
+        ];
+
+        let foundCount = 0; // 已找到数量
+
+        // --- 核心函数：当图片加载完成后绘制画面 ---
+        imgLeft.onload = () => drawImages();
+        imgRight.onload = () => drawImages();
+
+        function drawImages() {
+            // 确保两张图片都加载完了再绘制
+            if (!imgLeft.complete || !imgRight.complete) return;
+
+            // 清空画布
+            ctx.clearRect(0, 0, 800, 400);
+
+            // 在左侧 (0,0) 位置绘制原图
+            ctx.drawImage(imgLeft, 0, 0, 400, 400);
+
+            // 在右侧 (400,0) 位置绘制改图
+            ctx.drawImage(imgRight, 400, 0, 400, 400);
+
+            // 绘制已找到的红圈 (遍历数组，如果found为true，就画红圈)
+            ctx.strokeStyle = 'red';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = 'white'; // 加个白边更明显
+            ctx.shadowBlur = 5;
+
+            differences.forEach(diff => {
+                if (diff.found) {
+                    // 注意：红圈画在右侧区域，所以x坐标需要+400偏移
+                    ctx.beginPath();
+                    ctx.arc(400 + diff.x, diff.y, 20, 0, 2 * Math.PI);
+                    ctx.stroke();
+                }
+            });
+
+            // 恢复阴影设置
+            ctx.shadowBlur = 0;
+        }
+
+        // --- 检测玩家点击 ---
+        canvas.addEventListener('click', (e) => {
+            // 获取鼠标点击在canvas上的坐标
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;   // 处理canvas缩放
+            const scaleY = canvas.height / rect.height;
+
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+
+            // 判断是否点击在右侧区域 (x > 400)
+            if (mouseX > 400) {
+                // 转换成右侧图片内部的坐标 (减去左侧宽度400)
+                const rightClickX = mouseX - 400;
+                const rightClickY = mouseY;
+                console.log('点击的右侧坐标：', rightClickX, rightClickY);
+
+                // 遍历不同点，检查是否点击在范围内 (这里用20像素的容差)
+                differences.forEach(diff => {
+                    if (!diff.found) {
+                        const distance = Math.sqrt(
+                            Math.pow(rightClickX - diff.x, 2) + 
+                            Math.pow(rightClickY - diff.y, 2)
+                        );
+                        if (distance < 25) { // 如果点击位置离某个不同点很近
+                            diff.found = true;
+                            foundCount++;
+                            statusDiv.innerHTML = `剩余不同：${differences.length - foundCount} | <button onclick="resetGame()">重置</button>`;
+
+                            // 重新绘制画面，显示新红圈
+                            drawImages();
+
+                            // 检查是否胜利
+                            if (foundCount === differences.length) {
+                                setTimeout(() => alert('恭喜！你找齐了所有不同！'), 50);
+                            }
+                        }
+                    }
+                });
+            }
+        });
+
+        // --- 重置游戏 ---
+        window.resetGame = () => {
+            differences.forEach(diff => diff.found = false);
+            foundCount = 0;
+            statusDiv.innerHTML = `剩余不同：${differences.length} | <button onclick="resetGame()">重置</button>`;
+            drawImages();
+        };
+
+        // 如果图片加载失败，显示提示
+        imgLeft.onerror = () => alert('左侧图片加载失败，请检查路径: left_image.jpg');
+        imgRight.onerror = () => alert('右侧图片加载失败，请检查路径: right_image.jpg');
+    </script>
+</body>
+</html>
